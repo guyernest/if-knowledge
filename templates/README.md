@@ -14,3 +14,5 @@ placeholders:
 Link the new file from the section index (copy `section-index.md` for a new
 section). These templates live outside `okf/` on purpose, so they are never
 validated or ingested. See [CONTRIBUTING.md](../CONTRIBUTING.md) for the rules.
+
+Use [illustration.md](illustration.md) for a room illustration and its prompts. The [contribution guide](../CONTRIBUTING.md#contribute-a-room-illustration) explains the artwork fields and review steps.
