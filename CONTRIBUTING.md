@@ -86,3 +86,14 @@ specific commit separately.
 By submitting a contribution, you agree to license your original content under
 CC BY 4.0 and your code under MIT, as described in LICENSE and LICENSE-CODE.
 Preserve existing attribution and note any changes to third-party material.
+
+### Contribute a room illustration
+
+Start with a room you have visited in the edition listed in `catalog.json`. A room illustration can appear on a return visit, so choose landmarks that persist when the player moves an item or solves a puzzle.
+
+1. In `okf/<game-id>/illustrations/`, add a WebP image and a Markdown record based on [the illustration template](templates/illustration.md). Give both files the same game-prefixed stem. Link the record from the game’s index. Create the directory on the first contribution for a game.
+2. Fill in the visible room name and interpreter room ID, story hash, alt text, credit, and license. Record the SHA-256 of the finished WebP (`shasum -a 256 FILE.webp`). Include both the editable player prompt and the original art prompt or medium. The player prompt should use only details the player can already observe.
+3. Open a pull request with a short replay from the matching story edition. Reviewers check the image **and both prompts** for spoilers, verify the room and rights, and run the normal bundle checks. The [Waiting Room record](okf/willow-station/illustrations/willow-station-waiting-room-illustration.md) is a complete example.
+4. To suggest a location before making art, use the **Missing knowledge** issue form. Maintainers can triage the report and trigger the proposal agent as for hints. Commit the actual image in a PR: the agent reads text evidence and records only the hash of binary issue attachments.
+
+After merge a maintainer stages the reviewed revision with the normal OKF publish workflow for platform approval. GraphRAG indexes the Markdown. Consumers can read the image from the same reviewed Git revision and verify its checksum. IF Coach maintainers separately adopt the reviewed room, image and player prompt for the matching story edition.

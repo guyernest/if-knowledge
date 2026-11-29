@@ -19,3 +19,7 @@ Opening hints apply at West of House in the exact story edition listed in the ca
 * [Guided hint](zork1-reservoir-south-hint-2.md)
 * [Direct hint](zork1-reservoir-south-hint-3.md)
 * [Route walkthrough](zork1-reservoir-south-route.md)
+
+## Illustrations
+
+* [West of House](illustrations/zork1-west-of-house-illustration.md)
