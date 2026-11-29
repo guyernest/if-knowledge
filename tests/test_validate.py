@@ -39,6 +39,32 @@ class CorpusValidationTests(unittest.TestCase):
         resource = resource or f'urn:sha256:{"a" * 64}'
         return self.write(f'okf/{game}/{name}.md', f'---\ntype: Hint\ntitle: A hint\ndescription: Gentle help\ntags: [{tags}]\nstatus: draft\nsources:\n  - title: Tested story\n    resource: {resource}\n---\n{body}\n')
 
+    def test_illustration_binds_prompt_room_and_asset(self):
+        import hashlib
+        template = (validator.ROOT / 'templates/illustration.md').read_text()
+        stem = 'sample-room-slug-illustration'
+        folder = self.root / 'okf/sample/illustrations'
+        folder.mkdir()
+        image = folder / (stem + '.webp')
+        image.write_bytes(b'RIFF' + bytes(4) + b'WEBP' + b'fixture')
+        digest = hashlib.sha256(image.read_bytes()).hexdigest()
+        record = (template.replace('GAME_TITLE', 'Sample').replace('GAME_ID', 'sample')
+                  .replace('ROOM_NUMBER', '8').replace('ROOM_NAME', 'Waiting Room')
+                  .replace('STORY_SHA256', 'a' * 64).replace('IMAGE_SHA256', digest)
+                  .replace('CREDIT_LINE', 'Test artist').replace('ALT_TEXT', 'An empty station.'))
+        doc = folder / (stem + '.md')
+        doc.write_text(record)
+        self.assertEqual(validator.validate(self.root), (1, 1))
+        for before, after, error in [(digest, '0' * 64, 'checksum'), ('## Player prompt', '## Other', 'Player prompt'),
+                                     ('a' * 64, 'f' * 64, 'story edition')]:
+            with self.subTest(error=error):
+                doc.write_text(record.replace(before, after))
+                with self.assertRaisesRegex(validator.ValidationError, error):
+                    validator.validate(self.root)
+        doc.unlink()
+        with self.assertRaisesRegex(validator.ValidationError, 'sibling illustration record'):
+            validator.validate(self.root)
+
     def test_future_games_and_topics_are_accepted_without_app(self):
         self.hint()
         self.add_game('another-game')

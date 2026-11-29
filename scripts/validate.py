@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate this knowledge corpus without requiring an app or game binaries."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -103,6 +104,33 @@ def validate_links(path, body, corpus):
         require(destination.is_file(), f'{path}: missing link target: {target}')
 
 
+def validate_illustration(path, metadata, body, game_id, story_hash):
+    scene = metadata.get('illustration')
+    require(metadata['type'] == 'Place' and isinstance(scene, dict),
+            f'{path}: expected Place with illustration metadata')
+    require('spoiler-observed' in metadata['tags'] and path.parent.name == 'illustrations'
+            and path.stem.startswith(game_id + '-'), f'{path}: invalid illustration tags or path')
+    require(type(scene.get('room_id')) is int and 0 < scene['room_id'] <= 65535,
+            f'{path}: invalid room ID')
+    for key in ('room_name', 'attribution'):
+        require(isinstance(scene.get(key), str) and scene[key].strip(), f'{path}: missing {key}')
+    require(scene.get('license') == 'CC-BY-4.0', f'{path}: expected contribution license CC-BY-4.0')
+    require(any(source['resource'] == f'urn:sha256:{story_hash}' for source in metadata['sources']),
+            f'{path}: missing matching story edition')
+    filename = path.with_suffix('.webp').name
+    require(scene.get('file') == filename, f'{path}: expected sibling artwork {filename}')
+    image = path.with_suffix('.webp')
+    require(image.is_file() and not image.is_symlink(), f'{path}: missing artwork {filename}')
+    data = image.read_bytes()
+    require(data[:4] == b'RIFF' and data[8:12] == b'WEBP', f'{path}: invalid WebP')
+    require(hashlib.sha256(data).hexdigest() == scene.get('sha256'), f'{path}: artwork checksum mismatch')
+    require(re.search(r'!\[[^\]\n]+\]\(' + re.escape(filename) + r'\)', body), f'{path}: missing image or alt text')
+    sections = re.split(r'(?m)^## (.+?)\s*$', body)
+    headings = dict(zip(sections[1::2], sections[2::2]))
+    for title in ('Player prompt', 'Artist prompt', 'Credit and verification'):
+        require(headings.get(title, '').strip(), f'{path}: missing {title}')
+
+
 def validate(root=ROOT, ingester=None):
     root = Path(root).resolve()
     corpus = root / 'okf'
@@ -139,6 +167,9 @@ def validate(root=ROOT, ingester=None):
             continue
         require(path.suffix.lower() in ASSET_SUFFIXES and not path.name.startswith('.'),
                 f'unexpected bundle file (binaries, secrets and generated output belong elsewhere): {path}')
+        if path.parent.name == 'illustrations' and path.suffix != '.md':
+            require(path.suffix == '.webp' and path.with_suffix('.md').is_file(),
+                    f'{path}: artwork needs a sibling illustration record')
         if path.suffix != '.md':
             require(path.suffix.lower() != '.md', f'use lowercase .md extension: {path}')
             continue
@@ -168,6 +199,9 @@ def validate(root=ROOT, ingester=None):
                 portable = ((parsed.scheme in {'http', 'https'} and bool(parsed.netloc)) or
                             bool(re.fullmatch(r'urn:[a-zA-Z0-9][a-zA-Z0-9-]{0,31}:[^\s]+', resource)))
                 require(portable, f'{path}: source resource must be a portable URL or URN')
+            if 'illustration' in tags or 'illustration' in metadata or path.parent.name == 'illustrations':
+                require(owner and 'illustration' in tags, f'{path}: missing illustration tag')
+                validate_illustration(path, metadata, body, owner, games[owner]['story_sha256'])
             tiers = [tag for tag in tags if tag.startswith('hint-')]
             if metadata['type'] == 'Hint':
                 require(len(tiers) == 1 and tiers[0] in {'hint-1', 'hint-2', 'hint-3'}, f'{path}: Hint needs one valid hint tier')
